@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>SDD — RPA Challenge</title>
+<style>
+@page { size: A4; margin: 1.8cm 2cm; }
+* { box-sizing: border-box; }
+body { font-family: Arial, Helvetica, sans-serif; font-size: 10.5pt; line-height: 1.42; color: #1a1a1a; margin: 0; }
+.cover { border-bottom: 3px solid #0f6f4c; padding-bottom: 10px; margin-bottom: 16px; }
+.tag { color: #0f6f4c; font-weight: bold; letter-spacing: 1px; font-size: 10pt; }
+h1 { font-size: 20pt; margin: 4px 0 2px; color: #0f6f4c; }
+.sub { font-size: 11pt; color: #444; margin: 0; }
+h2 { font-size: 12pt; color: #0f6f4c; border-bottom: 1px solid #cbd5e1; padding-bottom: 3px; margin: 18px 0 7px; }
+h3 { font-size: 10.5pt; margin: 12px 0 4px; }
+p { margin: 0 0 6px; }
+ul, ol { margin: 4px 0 8px; padding-left: 20px; }
+li { margin-bottom: 3px; }
+table { border-collapse: collapse; width: 100%; margin: 6px 0 10px; font-size: 9.8pt; }
+th, td { border: 1px solid #bcd0c7; padding: 5px 8px; text-align: left; vertical-align: top; }
+th { background: #e7f4ee; color: #0f6f4c; }
+.ctrl td { padding: 4px 8px; }
+.ctrl td:nth-child(odd) { background: #f3f9f6; font-weight: bold; width: 18%; }
+.small { font-size: 9pt; color: #666; }
+code { background: #f1f3f5; padding: 1px 4px; border-radius: 3px; font-size: 9.3pt; }
+pre { background: #f6f8fa; border: 1px solid #e1e4e8; border-radius: 5px; padding: 8px 10px; font-size: 9pt; overflow-x: auto; white-space: pre-wrap; }
+.flow { font-size: 9.5pt; background: #f3f9f6; border: 1px solid #bcd0c7; border-radius: 5px; padding: 8px 10px; }
+</style></head><body>
+
+<div class="cover">
+  <div class="tag">SDD · DOCUMENTO DE DESENHO DE SOLUÇÃO</div>
+  <h1>Automação do RPA Challenge</h1>
+  <p class="sub">Solução em Python + Playwright · localização por rótulo</p>
+</div>
+
+<table class="ctrl">
+  <tr><td>Projeto</td><td>RPA Challenge — Coded Automation</td><td>Versão</td><td>1.0</td></tr>
+  <tr><td>Autor</td><td>Rafael de Andrade Guerra</td><td>Data</td><td>25/07/2026</td></tr>
+  <tr><td>Referência</td><td>PDD — Automação do RPA Challenge v1.0</td><td>Stack</td><td>Python 3.11+ · Playwright</td></tr>
+</table>
+
+<h2>1. Visão geral da solução</h2>
+<p>Automação <em>coded</em> (código, não low-code) que preenche o formulário do RPA Challenge a partir de uma planilha. A solução prioriza <strong>determinismo e robustez</strong>: os elementos são localizados por âncora semântica estável (o rótulo do campo), tornando o robô imune ao embaralhamento de posição que o desafio aplica a cada rodada.</p>
+
+<h2>2. Arquitetura e fluxo de execução</h2>
+<div class="flow">
+Planilha (HTTP) &rarr; <strong>load_records()</strong> &rarr; lista de registros<br>
+&nbsp;&nbsp;&darr;<br>
+<strong>solve()</strong> &rarr; abre navegador (Playwright/Chromium) &rarr; Start<br>
+&nbsp;&nbsp;&darr; para cada registro: localizar por rótulo &rarr; preencher 7 campos &rarr; Submit<br>
+&nbsp;&nbsp;&darr; encerra quando o formulário some &rarr; lê resultado
+</div>
+
+<h2>3. Stack tecnológico</h2>
+<table>
+  <tr><th>Camada</th><th>Tecnologia</th><th>Papel</th></tr>
+  <tr><td>Linguagem</td><td>Python 3.11+</td><td>Orquestração da automação</td></tr>
+  <tr><td>Web automation</td><td>Playwright (Chromium)</td><td>Interação com o navegador e localização de elementos</td></tr>
+  <tr><td>Leitura de dados</td><td>openpyxl</td><td>Parsing da planilha <code>.xlsx</code></td></tr>
+  <tr><td>Rede</td><td>requests</td><td>Download da planilha de origem</td></tr>
+</table>
+
+<h2>4. Componentes da solução</h2>
+<table>
+  <tr><th>Componente</th><th>Responsabilidade</th></tr>
+  <tr><td><code>load_records()</code></td><td>Baixa e lê a planilha; filtra linhas/colunas vazias; normaliza tipos; devolve <code>list[dict]</code>.</td></tr>
+  <tr><td><code>_cell_to_str()</code></td><td>Normaliza células numéricas (telefone) para texto, evitando <code>.0</code>.</td></tr>
+  <tr><td><code>solve()</code></td><td>Controla o navegador: Start, laço de preenchimento/submit e leitura do resultado.</td></tr>
+  <tr><td><code>COLUMN_TO_LABEL</code></td><td>Mapa explícito entre coluna da planilha e rótulo do formulário.</td></tr>
+</table>
+
+<h2>5. Estratégia de localização de elementos (núcleo da solução)</h2>
+<p>O desafio troca a <strong>posição</strong> dos campos a cada envio. Portanto, qualquer seletor baseado em ordem/índice é frágil por definição. A âncora escolhida é o <strong>rótulo do campo</strong> (texto estável), navegando até o input irmão:</p>
+<pre>page.locator(f'xpath=//label[normalize-space(.)="{label}"]/following-sibling::input').fill(valor)</pre>
+<p>Alternativas avaliadas e por que foram preteridas:</p>
+<ul>
+  <li><strong>Posição/índice</strong> — reprovado: muda a cada rodada.</li>
+  <li><strong><code>id</code> do input</strong> — reprovado: gerado aleatoriamente pela aplicação.</li>
+  <li><strong>Atributo <code>ng-reflect-name</code></strong> — funcional, mas é detalhe interno do framework (Angular) e pode sumir em build de produção; menos portável que o rótulo visível ao usuário.</li>
+</ul>
+
+<h2>6. Modelo de dados</h2>
+<table>
+  <tr><th>Coluna (Excel)</th><th>Rótulo (form)</th><th>Tipo/observação</th></tr>
+  <tr><td>First Name</td><td>First Name</td><td>Texto</td></tr>
+  <tr><td>Last Name</td><td>Last Name</td><td>Texto</td></tr>
+  <tr><td>Company Name</td><td>Company Name</td><td>Texto</td></tr>
+  <tr><td>Role in Company</td><td>Role in Company</td><td>Texto</td></tr>
+  <tr><td>Address</td><td>Address</td><td>Texto</td></tr>
+  <tr><td>Email</td><td>Email</td><td>Texto</td></tr>
+  <tr><td>Phone Number</td><td>Phone Number</td><td>Numérico na origem &rarr; convertido para texto</td></tr>
+</table>
+<p class="small">A planilha traz muitas linhas vazias além dos 10 registros reais e uma coluna final sem cabeçalho; ambas são filtradas na leitura.</p>
+
+<h2>7. Tratamento de erros e exceções</h2>
+<ul>
+  <li>Encerramento controlado do laço quando o botão <em>Submit</em> deixa de existir (fim do desafio), sem número de rodadas fixo em código.</li>
+  <li>Leitura do resultado protegida por <code>try/except</code> — a automação conclui mesmo se a mensagem final mudar de formato.</li>
+  <li>Falha de download interrompe a execução antes de abrir o navegador (fail-fast).</li>
+</ul>
+
+<h2>8. Configuração e parâmetros</h2>
+<table>
+  <tr><th>Parâmetro</th><th>Padrão</th><th>Descrição</th></tr>
+  <tr><td><code>headless</code></td><td><code>False</code></td><td>Executa com janela visível (útil para evidência/demonstração); <code>True</code> para execução silenciosa.</td></tr>
+  <tr><td><code>URL</code> / <code>EXCEL_URL</code></td><td>rpachallenge.com</td><td>Endpoints do desafio.</td></tr>
+</table>
+
+<h2>9. Pré-requisitos e execução</h2>
+<pre>pip install -r requirements.txt
+playwright install chromium
+python rpa_challenge.py</pre>
+
+<h2>10. Governança e manutenção</h2>
+<ul>
+  <li>Versionamento em Git — diffs legíveis, revisão por PR e testes (vantagem sobre XAML de RPA tradicional).</li>
+  <li>Ponto único de manutenção de seletores: a estratégia por rótulo concentra a resiliência num só padrão.</li>
+  <li>Separação clara entre obtenção de dados (<code>load_records</code>) e interação (<code>solve</code>), facilitando testes isolados.</li>
+</ul>
+
+<h2>11. Riscos e mitigações</h2>
+<table>
+  <tr><th>Risco</th><th>Mitigação</th></tr>
+  <tr><td>Mudança de layout/rótulos do site</td><td>Erro explícito por rótulo; ajuste centralizado em <code>COLUMN_TO_LABEL</code>.</td></tr>
+  <tr><td>Alteração no formato da planilha</td><td>Leitura tolerante (filtra vazios, normaliza tipos, usa cabeçalhos por nome).</td></tr>
+  <tr><td>Indisponibilidade do site</td><td>Fail-fast no download; reexecução sob demanda.</td></tr>
+</table>
+
+</body></html>

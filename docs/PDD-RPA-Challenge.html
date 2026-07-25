@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>PDD — RPA Challenge</title>
+<style>
+@page { size: A4; margin: 1.8cm 2cm; }
+* { box-sizing: border-box; }
+body { font-family: Arial, Helvetica, sans-serif; font-size: 10.5pt; line-height: 1.42; color: #1a1a1a; margin: 0; }
+.cover { border-bottom: 3px solid #16457a; padding-bottom: 10px; margin-bottom: 16px; }
+.tag { color: #16457a; font-weight: bold; letter-spacing: 1px; font-size: 10pt; }
+h1 { font-size: 20pt; margin: 4px 0 2px; color: #16457a; }
+.sub { font-size: 11pt; color: #444; margin: 0; }
+h2 { font-size: 12pt; color: #16457a; border-bottom: 1px solid #cbd5e1; padding-bottom: 3px; margin: 18px 0 7px; }
+h3 { font-size: 10.5pt; margin: 12px 0 4px; }
+p { margin: 0 0 6px; }
+ul, ol { margin: 4px 0 8px; padding-left: 20px; }
+li { margin-bottom: 3px; }
+table { border-collapse: collapse; width: 100%; margin: 6px 0 10px; font-size: 9.8pt; }
+th, td { border: 1px solid #b9c4d0; padding: 5px 8px; text-align: left; vertical-align: top; }
+th { background: #eaf1f8; color: #16457a; }
+.ctrl td { padding: 4px 8px; }
+.ctrl td:nth-child(odd) { background: #f4f7fb; font-weight: bold; width: 18%; }
+.small { font-size: 9pt; color: #666; }
+code { background: #f1f3f5; padding: 1px 4px; border-radius: 3px; font-size: 9.5pt; }
+</style></head><body>
+
+<div class="cover">
+  <div class="tag">PDD · DOCUMENTO DE DEFINIÇÃO DE PROCESSO</div>
+  <h1>Automação do RPA Challenge</h1>
+  <p class="sub">Preenchimento automatizado de formulário web a partir de planilha</p>
+</div>
+
+<table class="ctrl">
+  <tr><td>Projeto</td><td>RPA Challenge — Coded Automation</td><td>Versão</td><td>1.0</td></tr>
+  <tr><td>Autor</td><td>Rafael de Andrade Guerra</td><td>Data</td><td>25/07/2026</td></tr>
+  <tr><td>Processo</td><td>Cadastro em formulário web (rpachallenge.com)</td><td>Status</td><td>Baseline</td></tr>
+</table>
+
+<h2>1. Objetivo</h2>
+<p>Automatizar o preenchimento do formulário do site <em>RPA Challenge</em> (rpachallenge.com), consumindo os dados de uma planilha e submetendo um registro por rodada, ao longo das 10 rodadas do desafio, com 100% de acurácia — eliminando a digitação manual e demonstrando robustez a interfaces instáveis.</p>
+
+<h2>2. Escopo</h2>
+<h3>Dentro do escopo</h3>
+<ul>
+  <li>Download da planilha de origem (<code>challenge.xlsx</code>) diretamente do site.</li>
+  <li>Leitura e validação dos registros (7 campos por linha).</li>
+  <li>Início do desafio, preenchimento e submissão de cada rodada.</li>
+  <li>Leitura do resultado final (taxa de sucesso).</li>
+</ul>
+<h3>Fora do escopo</h3>
+<ul>
+  <li>Cadastro/persistência dos dados em sistemas de terceiros.</li>
+  <li>Orquestração corporativa (filas, agendamento) — tratada em ambiente próprio, se aplicável.</li>
+</ul>
+
+<h2>3. Processo AS-IS (manual)</h2>
+<ol>
+  <li>O operador acessa o site e baixa a planilha com os dados.</li>
+  <li>Clica em <strong>Start</strong> para iniciar o desafio.</li>
+  <li>Para cada uma das 10 rodadas: localiza visualmente cada campo (cuja posição muda a cada envio), digita o valor correspondente da planilha e clica em <strong>Submit</strong>.</li>
+  <li>Ao fim, confere a taxa de sucesso.</li>
+</ol>
+<p class="small">Dor do processo manual: a mudança de posição dos campos a cada rodada torna a digitação lenta e sujeita a erro humano.</p>
+
+<h2>4. Processo TO-BE (automatizado)</h2>
+<ol>
+  <li>O robô baixa a planilha via requisição HTTP e carrega os registros.</li>
+  <li>Abre o navegador, acessa o site e aciona <strong>Start</strong>.</li>
+  <li>Para cada registro, localiza cada campo <strong>pelo rótulo</strong> (estável), preenche e submete.</li>
+  <li>Encerra ao detectar o fim do desafio e registra o resultado.</li>
+</ol>
+
+<h2>5. Entradas e Saídas</h2>
+<table>
+  <tr><th>Item</th><th>Descrição</th></tr>
+  <tr><td>Entrada</td><td>Planilha <code>challenge.xlsx</code> — 10 registros, 7 colunas (First Name, Last Name, Company Name, Role in Company, Address, Email, Phone Number).</td></tr>
+  <tr><td>Saída</td><td>Formulário submetido nas 10 rodadas; mensagem de conclusão com taxa de sucesso (meta: 100%).</td></tr>
+</table>
+
+<h2>6. Detalhamento das etapas</h2>
+<table>
+  <tr><th>#</th><th>Etapa</th><th>Ação</th></tr>
+  <tr><td>1</td><td>Obter dados</td><td>Baixar e ler a planilha; normalizar tipos (ex.: telefone numérico → texto).</td></tr>
+  <tr><td>2</td><td>Iniciar</td><td>Acessar o site e clicar em <strong>Start</strong>.</td></tr>
+  <tr><td>3</td><td>Preencher</td><td>Para cada campo, localizar o input pelo rótulo e inserir o valor.</td></tr>
+  <tr><td>4</td><td>Submeter</td><td>Clicar em <strong>Submit</strong>; repetir até o desafio terminar.</td></tr>
+  <tr><td>5</td><td>Concluir</td><td>Ler a mensagem final e registrar a taxa de sucesso e o tempo.</td></tr>
+</table>
+
+<h2>7. Regras de negócio</h2>
+<ul>
+  <li>RN01 — Todos os 7 campos devem ser preenchidos para cada registro.</li>
+  <li>RN02 — A posição dos campos muda a cada rodada; a localização deve ser feita pelo <strong>rótulo</strong>, nunca pela posição.</li>
+  <li>RN03 — O valor de telefone é tratado como texto (sem casas decimais).</li>
+  <li>RN04 — O desafio compreende 10 rodadas; o processo encerra quando o formulário deixa de existir.</li>
+</ul>
+
+<h2>8. Cenários de exceção</h2>
+<table>
+  <tr><th>Cenário</th><th>Tratamento</th></tr>
+  <tr><td>Planilha indisponível / download falha</td><td>Abortar com mensagem clara; não iniciar o navegador.</td></tr>
+  <tr><td>Campo não localizado pelo rótulo</td><td>Erro explícito indicando o rótulo ausente (mudança de layout do site).</td></tr>
+  <tr><td>Mensagem final não legível</td><td>Concluir mesmo assim e sinalizar para conferência manual da taxa de sucesso.</td></tr>
+</table>
+
+<h2>9. Volumetria e frequência</h2>
+<p>10 registros por execução. Execução sob demanda (não recorrente). Tempo de referência: preenchimento das 10 rodadas em ~1 segundo (tempo de parede, navegador visível).</p>
+
+<h2>10. Critérios de aceite</h2>
+<ul>
+  <li>CA01 — Taxa de sucesso reportada pelo site igual a <strong>100%</strong>.</li>
+  <li>CA02 — Execução sem intervenção manual do início ao fim.</li>
+  <li>CA03 — Robustez comprovada mesmo com os campos embaralhados a cada rodada.</li>
+</ul>
+
+<h2>11. Benefícios esperados</h2>
+<ul>
+  <li>Eliminação da digitação manual e do erro humano.</li>
+  <li>Solução resiliente a mudanças de layout (localização semântica por rótulo).</li>
+  <li>Base reutilizável para automações web com a mesma disciplina de seleção.</li>
+</ul>
+
+</body></html>
